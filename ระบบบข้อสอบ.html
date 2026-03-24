@@ -1,0 +1,1111 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>ระบบข้อสอบ — ตารางธาตุ</title>
+<link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;600;700&display=swap" rel="stylesheet"/>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+<style>
+:root {
+  --primary: #f382ef;
+  --secondary: #dca9fe;
+  --primary-dark: #d055c9;
+  --bg: #fdf6ff;
+  --surface: #ffffff;
+  --surface2: #f9f0fe;
+  --border: #f0d6fd;
+  --text: #2d1a3d;
+  --muted: #9b7aad;
+  --success: #22c55e;
+  --danger: #ef4444;
+  --warning: #f59e0b;
+  --radius: 14px;
+  --shadow: 0 2px 16px rgba(243,130,239,0.10);
+}
+.theme-green {
+  --primary: #22c55e;
+  --secondary: #bbf7d0;
+  --primary-dark: #16a34a;
+  --bg: #f0fdf4;
+  --surface: #ffffff;
+  --surface2: #dcfce7;
+  --border: #bbf7d0;
+  --text: #14532d;
+  --muted: #4ade80;
+  --shadow: 0 2px 16px rgba(34,197,94,0.10);
+}
+.theme-blue {
+  --primary: #3b82f6;
+  --secondary: #bfdbfe;
+  --primary-dark: #1d4ed8;
+  --bg: #eff6ff;
+  --surface: #ffffff;
+  --surface2: #dbeafe;
+  --border: #bfdbfe;
+  --text: #1e3a5f;
+  --muted: #60a5fa;
+  --shadow: 0 2px 16px rgba(59,130,246,0.10);
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:'Kanit',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;font-size:15px;}
+a{color:var(--primary);text-decoration:none;}
+
+/* NAV */
+.nav{background:var(--surface);border-bottom:1.5px solid var(--border);position:sticky;top:0;z-index:100;box-shadow:var(--shadow);}
+.nav-inner{max-width:960px;margin:0 auto;padding:0 1rem;display:flex;align-items:center;gap:0;}
+.nav-brand{font-size:1.1rem;font-weight:700;color:var(--primary);padding:0.9rem 0;margin-right:1.5rem;white-space:nowrap;}
+.nav-tabs{display:flex;flex:1;overflow-x:auto;scrollbar-width:none;}
+.nav-tabs::-webkit-scrollbar{display:none;}
+.tab-btn{border:none;background:none;font-family:'Kanit',sans-serif;font-size:0.9rem;font-weight:500;color:var(--muted);padding:0.9rem 1.1rem;cursor:pointer;border-bottom:3px solid transparent;white-space:nowrap;transition:color .2s,border-color .2s;}
+.tab-btn.active{color:var(--primary);border-bottom-color:var(--primary);}
+.tab-btn:hover{color:var(--primary);}
+.tab-lock{font-size:0.75rem;opacity:0.6;}
+
+/* LAYOUT */
+.main{max-width:960px;margin:0 auto;padding:1.5rem 1rem;}
+.tab-content{display:none;}
+.tab-content.active{display:block;}
+
+/* CARDS */
+.card{background:var(--surface);border:1.5px solid var(--border);border-radius:var(--radius);padding:1.5rem;box-shadow:var(--shadow);}
+.card-sm{padding:1rem 1.25rem;}
+
+/* FORM ELEMENTS */
+input[type=text],input[type=number],input[type=password],select,textarea{
+  width:100%;padding:0.65rem 0.9rem;border:1.5px solid var(--border);border-radius:9px;
+  font-family:'Kanit',sans-serif;font-size:0.95rem;background:var(--surface);color:var(--text);
+  transition:border-color .2s;outline:none;}
+input:focus,select:focus,textarea:focus{border-color:var(--primary);}
+textarea{resize:vertical;min-height:60px;}
+label{font-weight:500;font-size:0.9rem;display:block;margin-bottom:4px;}
+.field{margin-bottom:1rem;}
+.field:last-child{margin-bottom:0;}
+
+/* BUTTONS */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:0.6rem 1.3rem;border-radius:9px;border:none;font-family:'Kanit',sans-serif;font-size:0.9rem;font-weight:600;cursor:pointer;transition:opacity .2s,transform .1s;}
+.btn:active{transform:scale(0.97);}
+.btn-primary{background:var(--primary);color:#fff;}
+.btn-primary:hover{opacity:0.88;}
+.btn-secondary{background:var(--surface2);color:var(--text);border:1.5px solid var(--border);}
+.btn-secondary:hover{border-color:var(--primary);}
+.btn-danger{background:#fef2f2;color:var(--danger);border:1.5px solid #fecaca;}
+.btn-danger:hover{background:#fee2e2;}
+.btn-sm{padding:0.4rem 0.85rem;font-size:0.82rem;}
+.btn-full{width:100%;}
+
+/* SECTION TITLE */
+.section-title{font-size:1.1rem;font-weight:700;color:var(--text);margin-bottom:1rem;}
+.section-sub{font-size:0.85rem;color:var(--muted);margin-top:2px;}
+
+/* STAT CARDS */
+.stat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:0.85rem;margin-bottom:1.5rem;}
+.stat-card{background:var(--surface);border:1.5px solid var(--border);border-radius:var(--radius);padding:1rem 1.1rem;text-align:center;}
+.stat-val{font-size:1.7rem;font-weight:700;color:var(--primary);line-height:1.1;}
+.stat-label{font-size:0.8rem;color:var(--muted);margin-top:4px;}
+
+/* BADGE */
+.badge{display:inline-block;padding:2px 10px;border-radius:999px;font-size:0.78rem;font-weight:600;}
+.badge-green{background:#dcfce7;color:#16a34a;}
+.badge-red{background:#fee2e2;color:#dc2626;}
+.badge-yellow{background:#fef9c3;color:#b45309;}
+
+/* TABLE */
+.table-wrap{overflow-x:auto;border-radius:var(--radius);border:1.5px solid var(--border);}
+table{width:100%;border-collapse:collapse;}
+th{background:var(--surface2);font-weight:600;font-size:0.85rem;padding:0.65rem 0.8rem;text-align:left;border-bottom:1.5px solid var(--border);}
+td{padding:0.6rem 0.8rem;border-bottom:1px solid var(--border);font-size:0.88rem;vertical-align:top;}
+tr:last-child td{border-bottom:none;}
+tr:hover td{background:var(--surface2);}
+
+/* PROGRESS */
+.progress{height:8px;background:var(--border);border-radius:999px;overflow:hidden;margin-bottom:0.5rem;}
+.progress-fill{height:100%;background:linear-gradient(90deg,var(--primary),var(--secondary));border-radius:999px;transition:width .4s ease;}
+
+/* QUIZ CARD */
+.quiz-header{display:flex;align-items:flex-start;justify-content:space-between;gap:1rem;margin-bottom:1.25rem;}
+.quiz-qnum{font-size:0.85rem;color:var(--muted);}
+.quiz-qtxt{font-size:1.05rem;font-weight:600;line-height:1.55;flex:1;}
+
+/* TIMER SVG */
+.timer-wrap{position:relative;width:56px;height:56px;flex-shrink:0;}
+.timer-wrap svg{transform:rotate(-90deg);}
+.timer-bg{fill:none;stroke:var(--border);stroke-width:4;}
+.timer-arc{fill:none;stroke:var(--primary);stroke-width:4;stroke-linecap:round;stroke-dasharray:145.0;stroke-dashoffset:0;transition:stroke .3s,stroke-dashoffset .9s linear;}
+.timer-num{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:0.95rem;font-weight:700;color:var(--text);}
+@keyframes pulse{0%,100%{opacity:1;}50%{opacity:0.45;}}
+.timer-pulse .timer-arc{animation:pulse 0.8s ease-in-out infinite;}
+
+/* OPTIONS */
+.options{display:flex;flex-direction:column;gap:0.6rem;margin-top:1rem;}
+.option-btn{display:flex;align-items:center;gap:0.75rem;padding:0.75rem 1rem;border:1.5px solid var(--border);border-radius:10px;background:var(--surface);cursor:pointer;text-align:left;font-family:'Kanit',sans-serif;font-size:0.93rem;transition:border-color .2s,background .2s;width:100%;}
+.option-btn:hover:not(:disabled){border-color:var(--primary);background:var(--surface2);}
+.option-btn.selected{border-color:var(--primary);background:var(--surface2);}
+.option-btn.correct{border-color:var(--success);background:#f0fdf4;color:#166534;}
+.option-btn.wrong{border-color:var(--danger);background:#fef2f2;color:#991b1b;}
+.option-btn:disabled{cursor:default;}
+.option-label{font-weight:700;min-width:22px;color:var(--primary);}
+
+/* MODAL */
+.modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.45);z-index:200;align-items:center;justify-content:center;padding:1rem;}
+.modal-overlay.open{display:flex;}
+.modal{background:var(--surface);border-radius:var(--radius);padding:1.75rem;width:100%;max-width:520px;max-height:90vh;overflow-y:auto;box-shadow:0 8px 40px rgba(0,0,0,0.18);}
+.modal-title{font-size:1.1rem;font-weight:700;margin-bottom:1.25rem;}
+.modal-btns{display:flex;gap:0.75rem;margin-top:1.25rem;flex-wrap:wrap;}
+
+/* TOGGLE */
+.toggle-row{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:0.75rem 0;border-bottom:1px solid var(--border);}
+.toggle-row:last-child{border-bottom:none;}
+.toggle-label{font-weight:500;}
+.toggle-desc{font-size:0.8rem;color:var(--muted);}
+.toggle{position:relative;width:44px;height:24px;flex-shrink:0;}
+.toggle input{opacity:0;width:0;height:0;}
+.toggle-slider{position:absolute;inset:0;background:var(--border);border-radius:999px;cursor:pointer;transition:background .2s;}
+.toggle-slider::before{content:'';position:absolute;width:18px;height:18px;left:3px;top:3px;background:#fff;border-radius:50%;transition:transform .2s;}
+.toggle input:checked+.toggle-slider{background:var(--primary);}
+.toggle input:checked+.toggle-slider::before{transform:translateX(20px);}
+
+/* COLOR THEMES */
+.theme-options{display:flex;gap:0.75rem;flex-wrap:wrap;margin-top:0.5rem;}
+.theme-swatch{width:36px;height:36px;border-radius:50%;border:3px solid transparent;cursor:pointer;transition:border-color .2s;flex-shrink:0;}
+.theme-swatch.active{border-color:var(--text);}
+
+/* PAGINATION */
+.pagination{display:flex;gap:0.4rem;align-items:center;flex-wrap:wrap;margin-top:1rem;}
+.page-btn{padding:0.35rem 0.75rem;border-radius:7px;border:1.5px solid var(--border);background:var(--surface);font-family:'Kanit',sans-serif;font-size:0.85rem;cursor:pointer;}
+.page-btn.active{background:var(--primary);color:#fff;border-color:var(--primary);}
+.page-btn:hover:not(.active){border-color:var(--primary);}
+
+/* RESULT */
+.result-score-big{text-align:center;padding:1.5rem 0;}
+.result-score-num{font-size:3.5rem;font-weight:700;color:var(--primary);}
+.result-score-label{font-size:1rem;color:var(--muted);}
+.result-item{display:flex;align-items:flex-start;gap:0.75rem;padding:0.75rem 0;border-bottom:1px solid var(--border);}
+.result-item:last-child{border-bottom:none;}
+.result-icon{font-size:1.1rem;margin-top:2px;}
+.result-qtxt{font-size:0.9rem;flex:1;}
+.result-answer{font-size:0.82rem;color:var(--muted);margin-top:2px;}
+.result-correct-answer{font-size:0.82rem;color:var(--success);font-weight:600;}
+
+/* QR */
+#qr-canvas{margin:0 auto;display:flex;justify-content:center;}
+
+/* HINT */
+.hint{font-size:0.8rem;color:var(--muted);margin-top:4px;}
+
+/* RESPONSIVE */
+@media(max-width:600px){
+  .stat-grid{grid-template-columns:1fr 1fr;}
+  .modal{padding:1.25rem;}
+  .nav-brand{font-size:0.95rem;}
+}
+
+/* ADMIN LOGIN */
+.admin-gate{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:40vh;gap:1rem;}
+.admin-lock-icon{font-size:3rem;color:var(--muted);}
+
+.chart-row{display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin-bottom:1.5rem;}
+@media(max-width:640px){.chart-row{grid-template-columns:1fr;}}
+
+.filter-row{display:flex;gap:0.75rem;align-items:center;flex-wrap:wrap;margin-bottom:1rem;}
+.filter-row select,.filter-row input{max-width:200px;}
+</style>
+</head>
+<body>
+
+<nav class="nav">
+  <div class="nav-inner">
+    <div class="nav-brand">⚗️ ตารางธาตุ</div>
+    <div class="nav-tabs">
+      <button class="tab-btn active" onclick="switchTab(0)">📝 ทำข้อสอบ</button>
+      <button class="tab-btn" onclick="switchTab(1)" id="tab-admin-btn">🗂 จัดการข้อสอบ <span class="tab-lock" id="lock1">🔒</span></button>
+      <button class="tab-btn" onclick="switchTab(2)" id="tab-dash-btn">📊 Dashboard <span class="tab-lock" id="lock2">🔒</span></button>
+      <button class="tab-btn" onclick="switchTab(3)" id="tab-settings-btn">⚙️ ตั้งค่า <span class="tab-lock" id="lock3">🔒</span></button>
+    </div>
+  </div>
+</nav>
+
+<div class="main">
+
+<!-- TAB 1: ทำข้อสอบ -->
+<div class="tab-content active" id="tab0">
+
+  <!-- หน้าลงชื่อ -->
+  <div id="quiz-start-screen">
+    <div class="card" style="max-width:480px;margin:2rem auto;">
+      <div style="text-align:center;margin-bottom:1.5rem;">
+        <div style="font-size:2.5rem;margin-bottom:0.5rem;">📋</div>
+        <div style="font-size:1.3rem;font-weight:700;" id="start-subject-name">วิชาตารางธาตุ</div>
+        <div style="font-size:0.85rem;color:var(--muted);" id="start-dev-name">พัฒนาโดย กัญภร ทศพิมพ์ | กุญชรศิรวิทย์</div>
+      </div>
+      <div class="field">
+        <label>ชื่อ-นามสกุล</label>
+        <input type="text" id="student-name" placeholder="กรอกชื่อ-นามสกุล"/>
+      </div>
+      <div class="field">
+        <label>ห้องเรียน</label>
+        <input type="text" id="student-room" placeholder="เช่น ม.4/1"/>
+      </div>
+      <div style="display:flex;gap:0.75rem;margin-top:1.25rem;">
+        <button class="btn btn-primary btn-full" onclick="startQuiz(false)">เริ่มทำข้อสอบ</button>
+        <button class="btn btn-secondary" onclick="startQuiz(true)" title="ไม่ระบุตัวตน">ไม่ระบุตัวตน</button>
+      </div>
+      <div id="start-error" style="color:var(--danger);font-size:0.85rem;margin-top:0.5rem;"></div>
+    </div>
+  </div>
+
+  <!-- หน้าทำข้อสอบ -->
+  <div id="quiz-screen" style="display:none;max-width:680px;margin:0 auto;">
+    <div style="margin-bottom:1rem;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+        <span style="font-size:0.85rem;color:var(--muted);" id="quiz-progress-text"></span>
+        <span style="font-size:0.85rem;color:var(--muted);" id="quiz-student-label"></span>
+      </div>
+      <div class="progress"><div class="progress-fill" id="quiz-progress-fill" style="width:0%"></div></div>
+    </div>
+    <div class="card">
+      <div class="quiz-header">
+        <div>
+          <div class="quiz-qnum" id="quiz-qnum"></div>
+          <div class="quiz-qtxt" id="quiz-qtxt"></div>
+        </div>
+        <div class="timer-wrap" id="timer-wrap" style="display:none;">
+          <svg width="56" height="56" viewBox="0 0 56 56">
+            <circle class="timer-bg" cx="28" cy="28" r="23"/>
+            <circle class="timer-arc" id="timer-arc" cx="28" cy="28" r="23"/>
+          </svg>
+          <div class="timer-num" id="timer-num">30</div>
+        </div>
+      </div>
+      <div class="options" id="quiz-options"></div>
+    </div>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-top:1rem;gap:0.75rem;">
+      <button class="btn btn-secondary" id="btn-prev" onclick="quizNav(-1)">← ก่อนหน้า</button>
+      <div style="font-size:0.85rem;color:var(--muted);" id="quiz-answered-count"></div>
+      <button class="btn btn-primary" id="btn-next" onclick="quizNav(1)">ถัดไป →</button>
+    </div>
+    <div style="text-align:center;margin-top:1rem;">
+      <button class="btn btn-danger" id="btn-submit" onclick="confirmSubmit()" style="display:none;">✅ ส่งคำตอบ</button>
+    </div>
+  </div>
+
+  <!-- หน้าผลสอบ -->
+  <div id="quiz-result-screen" style="display:none;max-width:680px;margin:0 auto;">
+    <div class="card">
+      <div class="result-score-big">
+        <div class="result-score-num" id="result-score"></div>
+        <div class="result-score-label" id="result-score-label"></div>
+        <div style="margin-top:0.75rem;" id="result-pass-badge"></div>
+      </div>
+      <hr style="border:none;border-top:1.5px solid var(--border);margin:1rem 0;"/>
+      <div class="section-title">สรุปรายข้อ</div>
+      <div id="result-items"></div>
+      <div style="margin-top:1.25rem;display:flex;gap:0.75rem;flex-wrap:wrap;">
+        <button class="btn btn-primary" onclick="resetQuiz()">🔄 ทำใหม่อีกครั้ง</button>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- TAB 2: จัดการข้อสอบ -->
+<div class="tab-content" id="tab1">
+  <div id="admin-gate-1" class="admin-gate">
+    <div class="admin-lock-icon">🔒</div>
+    <div style="font-weight:600;">ต้องเข้าสู่ระบบ Admin</div>
+    <div style="max-width:300px;width:100%;">
+      <input type="password" id="admin-pass-1" placeholder="รหัสผ่าน Admin" style="margin-bottom:0.75rem;"/>
+      <button class="btn btn-primary btn-full" onclick="adminLogin('admin-pass-1')">เข้าสู่ระบบ</button>
+      <div id="admin-err-1" style="color:var(--danger);font-size:0.85rem;margin-top:0.5rem;text-align:center;"></div>
+    </div>
+  </div>
+  <div id="admin-content-1" style="display:none;">
+    <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.75rem;margin-bottom:1.25rem;">
+      <div>
+        <div class="section-title" style="margin-bottom:0;">📝 จัดการข้อสอบ</div>
+        <div class="section-sub">รองรับสูงสุด 60 ข้อ</div>
+      </div>
+      <div style="display:flex;gap:0.75rem;flex-wrap:wrap;">
+        <button class="btn btn-secondary btn-sm" onclick="document.getElementById('import-file').click()">📥 Import Excel</button>
+        <input type="file" id="import-file" accept=".xlsx" style="display:none" onchange="importExcel(event)"/>
+        <button class="btn btn-secondary btn-sm" onclick="exportExcel()">📤 Export Excel</button>
+        <button class="btn btn-primary btn-sm" onclick="openAddModal()">+ เพิ่มข้อสอบ</button>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table id="questions-table">
+        <thead><tr>
+          <th style="width:40px;">#</th>
+          <th>คำถาม</th>
+          <th style="width:80px;">เฉลย</th>
+          <th style="width:100px;">จัดการ</th>
+        </tr></thead>
+        <tbody id="questions-tbody"></tbody>
+      </table>
+    </div>
+    <div id="q-empty" style="text-align:center;padding:2rem;color:var(--muted);display:none;">ยังไม่มีข้อสอบ กรุณาเพิ่มข้อสอบ</div>
+  </div>
+</div>
+
+<!-- TAB 3: Dashboard -->
+<div class="tab-content" id="tab2">
+  <div id="admin-gate-2" class="admin-gate">
+    <div class="admin-lock-icon">🔒</div>
+    <div style="font-weight:600;">ต้องเข้าสู่ระบบ Admin</div>
+    <div style="max-width:300px;width:100%;">
+      <input type="password" id="admin-pass-2" placeholder="รหัสผ่าน Admin" style="margin-bottom:0.75rem;"/>
+      <button class="btn btn-primary btn-full" onclick="adminLogin('admin-pass-2')">เข้าสู่ระบบ</button>
+      <div id="admin-err-2" style="color:var(--danger);font-size:0.85rem;margin-top:0.5rem;text-align:center;"></div>
+    </div>
+  </div>
+  <div id="admin-content-2" style="display:none;">
+    <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.75rem;margin-bottom:1.25rem;">
+      <div class="section-title" style="margin-bottom:0;">📊 Dashboard</div>
+      <div style="display:flex;gap:0.75rem;flex-wrap:wrap;">
+        <button class="btn btn-secondary btn-sm" onclick="loadDashboard()">🔄 รีเฟรช</button>
+        <button class="btn btn-danger btn-sm" onclick="clearResults()">🗑 ล้างข้อมูลผลสอบ</button>
+      </div>
+    </div>
+    <div class="stat-grid" id="stat-grid">
+      <div class="stat-card"><div class="stat-val" id="stat-total">—</div><div class="stat-label">ผู้เข้าสอบ</div></div>
+      <div class="stat-card"><div class="stat-val" id="stat-avg">—</div><div class="stat-label">คะแนนเฉลี่ย</div></div>
+      <div class="stat-card"><div class="stat-val" id="stat-max">—</div><div class="stat-label">สูงสุด</div></div>
+      <div class="stat-card"><div class="stat-val" id="stat-min">—</div><div class="stat-label">ต่ำสุด</div></div>
+      <div class="stat-card"><div class="stat-val" id="stat-pass">—</div><div class="stat-label">ผ่านเกณฑ์ <span id="stat-pass-badge"></span></div></div>
+    </div>
+    <div class="chart-row">
+      <div class="card card-sm">
+        <div style="font-weight:600;margin-bottom:0.75rem;font-size:0.9rem;">คะแนนเฉลี่ยแยกตามห้อง</div>
+        <canvas id="chart-room" height="220"></canvas>
+      </div>
+      <div class="card card-sm">
+        <div style="font-weight:600;margin-bottom:0.75rem;font-size:0.9rem;">Top 5 ข้อที่ตอบผิดมากสุด</div>
+        <canvas id="chart-wrong" height="220"></canvas>
+      </div>
+    </div>
+    <div style="margin-bottom:1rem;">
+      <div class="section-title">รายชื่อผู้เข้าสอบ</div>
+      <div class="filter-row">
+        <select id="filter-room" onchange="renderResultsTable()">
+          <option value="">— ทุกห้อง —</option>
+        </select>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>#</th><th>ชื่อ</th><th>ห้อง</th><th>คะแนน</th><th>สถานะ</th></tr></thead>
+          <tbody id="results-tbody"></tbody>
+        </table>
+      </div>
+      <div class="pagination" id="results-pagination"></div>
+    </div>
+  </div>
+</div>
+
+<!-- TAB 4: ตั้งค่า -->
+<div class="tab-content" id="tab3">
+  <div id="admin-gate-3" class="admin-gate">
+    <div class="admin-lock-icon">🔒</div>
+    <div style="font-weight:600;">ต้องเข้าสู่ระบบ Admin</div>
+    <div style="max-width:300px;width:100%;">
+      <input type="password" id="admin-pass-3" placeholder="รหัสผ่าน Admin" style="margin-bottom:0.75rem;"/>
+      <button class="btn btn-primary btn-full" onclick="adminLogin('admin-pass-3')">เข้าสู่ระบบ</button>
+      <div id="admin-err-3" style="color:var(--danger);font-size:0.85rem;margin-top:0.5rem;text-align:center;"></div>
+    </div>
+  </div>
+  <div id="admin-content-3" style="display:none;">
+    <div class="section-title">⚙️ ตั้งค่าระบบ</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin-bottom:1rem;">
+      <div class="card card-sm">
+        <div style="font-weight:600;margin-bottom:0.75rem;">ข้อมูลระบบ</div>
+        <div class="field"><label>ชื่อระบบ</label><input type="text" id="cfg-sysname" placeholder="ชื่อระบบ"/></div>
+        <div class="field"><label>ชื่อวิชา</label><input type="text" id="cfg-subject" placeholder="ชื่อวิชา"/></div>
+        <div class="field"><label>ชื่อผู้พัฒนา</label><input type="text" id="cfg-developer" placeholder="ชื่อผู้พัฒนา"/></div>
+        <div class="field"><label>รหัสผ่าน Admin</label><input type="password" id="cfg-password" placeholder="รหัสผ่านใหม่"/></div>
+      </div>
+      <div class="card card-sm">
+        <div style="font-weight:600;margin-bottom:0.75rem;">เกณฑ์การผ่าน</div>
+        <div class="field">
+          <label>ร้อยละคะแนนที่ผ่านเกณฑ์ (%)</label>
+          <input type="number" id="cfg-pass" min="1" max="100" placeholder="60"/>
+          <div class="hint" id="pass-hint">นักเรียนต้องได้ ≥ 60% จึงถือว่าผ่าน</div>
+        </div>
+        <div style="font-weight:600;margin:0.75rem 0 0.5rem;">ระบบจับเวลา</div>
+        <div class="toggle-row">
+          <div><div class="toggle-label">เปิดใช้จับเวลาต่อข้อ</div></div>
+          <label class="toggle"><input type="checkbox" id="cfg-timer-enabled" onchange="updateTimerHint()"/><span class="toggle-slider"></span></label>
+        </div>
+        <div class="field" style="margin-top:0.75rem;">
+          <label>เวลาต่อข้อ (วินาที)</label>
+          <input type="number" id="cfg-timer-sec" min="5" max="300" placeholder="30"/>
+          <div class="hint">เวลานี้จะใช้กับทุกข้อเท่ากัน</div>
+        </div>
+      </div>
+    </div>
+    <div class="card card-sm" style="margin-bottom:1rem;">
+      <div style="font-weight:600;margin-bottom:0.75rem;">ธีมสี</div>
+      <div class="theme-options">
+        <div style="text-align:center;">
+          <div class="theme-swatch active" id="swatch-purple" style="background:linear-gradient(135deg,#f382ef,#dca9fe);" onclick="setTheme('purple')" title="ม่วง-ชมพู"></div>
+          <div style="font-size:0.75rem;margin-top:4px;color:var(--muted);">ม่วง-ชมพู</div>
+        </div>
+        <div style="text-align:center;">
+          <div class="theme-swatch" id="swatch-green" style="background:linear-gradient(135deg,#22c55e,#bbf7d0);" onclick="setTheme('green')" title="เขียว-เหลือง"></div>
+          <div style="font-size:0.75rem;margin-top:4px;color:var(--muted);">เขียว-เหลือง</div>
+        </div>
+        <div style="text-align:center;">
+          <div class="theme-swatch" id="swatch-blue" style="background:linear-gradient(135deg,#3b82f6,#bfdbfe);" onclick="setTheme('blue')" title="น้ำเงิน-ขาว"></div>
+          <div style="font-size:0.75rem;margin-top:4px;color:var(--muted);">น้ำเงิน-ขาว</div>
+        </div>
+      </div>
+    </div>
+    <div style="margin-bottom:1rem;">
+      <button class="btn btn-primary" onclick="saveSettings()">💾 บันทึกการตั้งค่า</button>
+      <span id="save-msg" style="font-size:0.85rem;color:var(--success);margin-left:0.75rem;display:none;">✓ บันทึกแล้ว</span>
+    </div>
+    <div class="card card-sm" style="margin-bottom:1rem;">
+      <div style="font-weight:600;margin-bottom:0.75rem;">QR Code</div>
+      <div id="qr-canvas"></div>
+      <div style="margin-top:0.75rem;display:flex;gap:0.75rem;flex-wrap:wrap;align-items:center;">
+        <input type="text" id="qr-url" style="flex:1;" readonly/>
+        <button class="btn btn-secondary btn-sm" onclick="copyUrl()">📋 คัดลอก URL</button>
+      </div>
+    </div>
+    <div class="card card-sm" style="border-color:#fecaca;">
+      <div style="font-weight:600;color:var(--danger);margin-bottom:0.75rem;">⚠️ โซนอันตราย</div>
+      <div style="display:flex;gap:0.75rem;flex-wrap:wrap;">
+        <button class="btn btn-danger btn-sm" onclick="clearQuestions()">🗑 ล้างข้อมูลข้อสอบทั้งหมด</button>
+        <button class="btn btn-danger btn-sm" onclick="clearResults()">🗑 ล้างข้อมูลผลสอบทั้งหมด</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+</div>
+
+<!-- MODAL: เพิ่ม/แก้ไขข้อสอบ -->
+<div class="modal-overlay" id="modal-question">
+  <div class="modal">
+    <div class="modal-title" id="modal-q-title">เพิ่มข้อสอบ</div>
+    <div class="field"><label>คำถาม</label><textarea id="modal-q-text" placeholder="พิมพ์คำถาม..."></textarea></div>
+    <div class="field"><label>ตัวเลือก A</label><input type="text" id="modal-a" placeholder="ตัวเลือก A"/></div>
+    <div class="field"><label>ตัวเลือก B</label><input type="text" id="modal-b" placeholder="ตัวเลือก B"/></div>
+    <div class="field"><label>ตัวเลือก C</label><input type="text" id="modal-c" placeholder="ตัวเลือก C"/></div>
+    <div class="field"><label>ตัวเลือก D</label><input type="text" id="modal-d" placeholder="ตัวเลือก D"/></div>
+    <div class="field">
+      <label>เฉลย</label>
+      <select id="modal-answer">
+        <option value="A">A</option>
+        <option value="B">B</option>
+        <option value="C">C</option>
+        <option value="D">D</option>
+      </select>
+    </div>
+    <div id="modal-q-err" style="color:var(--danger);font-size:0.85rem;margin-top:0.25rem;"></div>
+    <div class="modal-btns">
+      <button class="btn btn-secondary" onclick="closeModal('modal-question')">ยกเลิก</button>
+      <button class="btn btn-primary" onclick="saveQuestion()">บันทึก</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: Confirm submit -->
+<div class="modal-overlay" id="modal-confirm-submit">
+  <div class="modal" style="max-width:360px;">
+    <div class="modal-title">ยืนยันการส่งคำตอบ</div>
+    <div id="modal-confirm-text" style="margin-bottom:0.5rem;"></div>
+    <div class="modal-btns">
+      <button class="btn btn-secondary" onclick="closeModal('modal-confirm-submit')">ยกเลิก</button>
+      <button class="btn btn-primary" onclick="submitQuiz()">✅ ส่งคำตอบ</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const firebaseConfig = {
+  apiKey: "AIzaSyDVORIFpAM5oG4zeS6CVceBTXTDjNi3sbo",
+  authDomain: "quiztest-cbc06.firebaseapp.com",
+  projectId: "quiztest-cbc06",
+  storageBucket: "quiztest-cbc06.firebasestorage.app",
+  messagingSenderId: "374973507342",
+  appId: "1:374973507342:web:f15bfccdf11ec6c50a195f"
+};
+firebase.initializeApp(firebaseConfig);
+const db = firebase.firestore();
+
+let appSettings = {
+  sysname: 'ระบบข้อสอบออนไลน์',
+  subject: 'ตารางธาตุ',
+  developer: 'กัญภร ทศพิมพ์ | กุญชรศิรวิทย์',
+  password: '1234',
+  passPercent: 60,
+  timerEnabled: false,
+  timerSeconds: 30,
+  theme: 'purple'
+};
+
+let adminLoggedIn = false;
+let allQuestions = [];
+let currentQuizQuestions = [];
+let studentAnswers = {};
+let currentQIndex = 0;
+let studentName = '';
+let studentRoom = '';
+let timerInterval = null;
+let timerRemaining = 0;
+let allResults = [];
+let resultsPage = 1;
+const PAGE_SIZE = 15;
+let editingQId = null;
+let chartRoom = null, chartWrong = null;
+let currentTheme = 'purple';
+
+async function loadSettings() {
+  try {
+    const snap = await db.collection('settings').doc('main').get();
+    if (snap.exists) {
+      const d = snap.data();
+      appSettings = Object.assign(appSettings, d);
+    }
+  } catch(e) {}
+  applySettings();
+}
+
+function applySettings() {
+  document.getElementById('start-subject-name').textContent = 'วิชา' + appSettings.subject;
+  document.getElementById('start-dev-name').textContent = 'พัฒนาโดย ' + appSettings.developer;
+  currentTheme = appSettings.theme || 'purple';
+  applyTheme(currentTheme);
+  if (document.getElementById('cfg-sysname')) {
+    document.getElementById('cfg-sysname').value = appSettings.sysname || '';
+    document.getElementById('cfg-subject').value = appSettings.subject || '';
+    document.getElementById('cfg-developer').value = appSettings.developer || '';
+    document.getElementById('cfg-pass').value = appSettings.passPercent;
+    document.getElementById('cfg-timer-enabled').checked = appSettings.timerEnabled;
+    document.getElementById('cfg-timer-sec').value = appSettings.timerSeconds;
+    document.getElementById('cfg-timer-sec').disabled = !appSettings.timerEnabled;
+    updatePassHint();
+  }
+}
+
+function applyTheme(theme) {
+  document.body.classList.remove('theme-green','theme-blue');
+  if (theme === 'green') document.body.classList.add('theme-green');
+  else if (theme === 'blue') document.body.classList.add('theme-blue');
+  document.querySelectorAll('.theme-swatch').forEach(s => s.classList.remove('active'));
+  const sw = document.getElementById('swatch-' + (theme === 'purple' ? 'purple' : theme));
+  if (sw) sw.classList.add('active');
+}
+
+function setTheme(theme) {
+  currentTheme = theme;
+  applyTheme(theme);
+}
+
+function updatePassHint() {
+  const v = document.getElementById('cfg-pass').value || 60;
+  document.getElementById('pass-hint').textContent = `นักเรียนต้องได้ ≥ ${v}% จึงถือว่าผ่าน`;
+}
+document.getElementById('cfg-pass').addEventListener('input', updatePassHint);
+
+function updateTimerHint() {
+  const en = document.getElementById('cfg-timer-enabled').checked;
+  document.getElementById('cfg-timer-sec').disabled = !en;
+}
+
+async function saveSettings() {
+  const data = {
+    sysname: document.getElementById('cfg-sysname').value.trim() || appSettings.sysname,
+    subject: document.getElementById('cfg-subject').value.trim() || appSettings.subject,
+    developer: document.getElementById('cfg-developer').value.trim() || appSettings.developer,
+    passPercent: parseInt(document.getElementById('cfg-pass').value) || 60,
+    timerEnabled: document.getElementById('cfg-timer-enabled').checked,
+    timerSeconds: parseInt(document.getElementById('cfg-timer-sec').value) || 30,
+    theme: currentTheme
+  };
+  const newPass = document.getElementById('cfg-password').value;
+  if (newPass) data.password = newPass;
+  else data.password = appSettings.password;
+  try {
+    await db.collection('settings').doc('main').set(data);
+    appSettings = Object.assign(appSettings, data);
+    applySettings();
+    const msg = document.getElementById('save-msg');
+    msg.style.display = 'inline';
+    setTimeout(() => msg.style.display = 'none', 2500);
+  } catch(e) { alert('บันทึกไม่สำเร็จ: ' + e.message); }
+}
+
+function switchTab(idx) {
+  document.querySelectorAll('.tab-btn').forEach((b,i) => b.classList.toggle('active', i===idx));
+  document.querySelectorAll('.tab-content').forEach((c,i) => c.classList.toggle('active', i===idx));
+  if (idx === 2 && adminLoggedIn) loadDashboard();
+  if (idx === 3 && adminLoggedIn) { applySettings(); generateQR(); }
+}
+
+function adminLogin(inputId) {
+  const val = document.getElementById(inputId).value;
+  const errId = inputId.replace('admin-pass', 'admin-err');
+  if (val === appSettings.password) {
+    adminLoggedIn = true;
+    unlockAdminTabs();
+  } else {
+    document.getElementById(errId).textContent = 'รหัสผ่านไม่ถูกต้อง';
+  }
+}
+
+function unlockAdminTabs() {
+  [1,2,3].forEach(i => {
+    document.getElementById('admin-gate-' + i).style.display = 'none';
+    document.getElementById('admin-content-' + i).style.display = 'block';
+    document.getElementById('lock' + i).textContent = '🔓';
+  });
+  loadQuestionsTable();
+}
+
+function openModal(id) { document.getElementById(id).classList.add('open'); }
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+function openAddModal() {
+  editingQId = null;
+  document.getElementById('modal-q-title').textContent = 'เพิ่มข้อสอบ';
+  ['modal-q-text','modal-a','modal-b','modal-c','modal-d'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('modal-answer').value = 'A';
+  document.getElementById('modal-q-err').textContent = '';
+  openModal('modal-question');
+}
+
+function openEditModal(id) {
+  const q = allQuestions.find(x => x.id === id);
+  if (!q) return;
+  editingQId = id;
+  document.getElementById('modal-q-title').textContent = 'แก้ไขข้อสอบ';
+  document.getElementById('modal-q-text').value = q.question || '';
+  document.getElementById('modal-a').value = q.a || '';
+  document.getElementById('modal-b').value = q.b || '';
+  document.getElementById('modal-c').value = q.c || '';
+  document.getElementById('modal-d').value = q.d || '';
+  document.getElementById('modal-answer').value = q.answer || 'A';
+  document.getElementById('modal-q-err').textContent = '';
+  openModal('modal-question');
+}
+
+async function saveQuestion() {
+  const question = document.getElementById('modal-q-text').value.trim();
+  const a = document.getElementById('modal-a').value.trim();
+  const b = document.getElementById('modal-b').value.trim();
+  const c = document.getElementById('modal-c').value.trim();
+  const d = document.getElementById('modal-d').value.trim();
+  const answer = document.getElementById('modal-answer').value;
+  if (!question || !a || !b || !c || !d) {
+    document.getElementById('modal-q-err').textContent = 'กรุณากรอกข้อมูลให้ครบ';
+    return;
+  }
+  const data = { question, a, b, c, d, answer };
+  try {
+    if (editingQId) {
+      await db.collection('questions').doc(editingQId).update(data);
+    } else {
+      if (allQuestions.length >= 60) { alert('ครบ 60 ข้อแล้ว'); return; }
+      await db.collection('questions').add({ ...data, order: Date.now() });
+    }
+    closeModal('modal-question');
+    loadQuestionsTable();
+  } catch(e) { document.getElementById('modal-q-err').textContent = 'บันทึกไม่สำเร็จ: ' + e.message; }
+}
+
+async function deleteQuestion(id) {
+  if (!confirm('ลบข้อสอบข้อนี้?')) return;
+  await db.collection('questions').doc(id).delete();
+  loadQuestionsTable();
+}
+
+async function loadQuestionsTable() {
+  const snap = await db.collection('questions').orderBy('order').get();
+  allQuestions = [];
+  snap.forEach(d => allQuestions.push({ id: d.id, ...d.data() }));
+  renderQTable();
+}
+
+function renderQTable() {
+  const tbody = document.getElementById('questions-tbody');
+  const empty = document.getElementById('q-empty');
+  if (allQuestions.length === 0) { tbody.innerHTML = ''; empty.style.display = 'block'; return; }
+  empty.style.display = 'none';
+  tbody.innerHTML = allQuestions.map((q, i) => `
+    <tr>
+      <td>${i+1}</td>
+      <td style="max-width:400px;">${q.question}</td>
+      <td><span class="badge badge-yellow">${q.answer}</span></td>
+      <td>
+        <div style="display:flex;gap:6px;">
+          <button class="btn btn-secondary btn-sm" onclick="openEditModal('${q.id}')">✏️</button>
+          <button class="btn btn-danger btn-sm" onclick="deleteQuestion('${q.id}')">🗑</button>
+        </div>
+      </td>
+    </tr>
+  `).join('');
+}
+
+async function importExcel(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = async (e) => {
+    const data = new Uint8Array(e.target.result);
+    const wb = XLSX.read(data, { type: 'array' });
+    const ws = wb.Sheets[wb.SheetNames[0]];
+    const rows = XLSX.utils.sheet_to_json(ws, { header: 1 });
+    const batch = db.batch();
+    let count = 0;
+    for (let i = 1; i < rows.length; i++) {
+      const r = rows[i];
+      if (!r[0]) continue;
+      if (allQuestions.length + count >= 60) break;
+      const ref = db.collection('questions').doc();
+      batch.set(ref, { question: r[0]||'', a: r[1]||'', b: r[2]||'', c: r[3]||'', d: r[4]||'', answer: (r[5]||'A').toUpperCase(), order: Date.now() + i });
+      count++;
+    }
+    await batch.commit();
+    alert(`นำเข้า ${count} ข้อสำเร็จ`);
+    loadQuestionsTable();
+  };
+  reader.readAsArrayBuffer(file);
+  event.target.value = '';
+}
+
+function exportExcel() {
+  const rows = [['คำถาม','A','B','C','D','เฉลย']];
+  allQuestions.forEach(q => rows.push([q.question, q.a, q.b, q.c, q.d, q.answer]));
+  const ws = XLSX.utils.aoa_to_sheet(rows);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Questions');
+  XLSX.writeFile(wb, 'questions.xlsx');
+}
+
+async function clearQuestions() {
+  if (!confirm('ล้างข้อสอบทั้งหมด?')) return;
+  if (!confirm('ยืนยันอีกครั้ง — ข้อมูลจะหายถาวร')) return;
+  const snap = await db.collection('questions').get();
+  const batch = db.batch();
+  snap.forEach(d => batch.delete(d.ref));
+  await batch.commit();
+  loadQuestionsTable();
+}
+
+async function clearResults() {
+  if (!confirm('ล้างผลสอบทั้งหมด?')) return;
+  if (!confirm('ยืนยันอีกครั้ง — ข้อมูลจะหายถาวร')) return;
+  const snap = await db.collection('results').get();
+  const batch = db.batch();
+  snap.forEach(d => batch.delete(d.ref));
+  await batch.commit();
+  allResults = [];
+  if (adminLoggedIn) loadDashboard();
+  alert('ล้างข้อมูลสำเร็จ');
+}
+
+function startQuiz(anon) {
+  const name = document.getElementById('student-name').value.trim();
+  const room = document.getElementById('student-room').value.trim();
+  if (!anon && !name) { document.getElementById('start-error').textContent = 'กรุณากรอกชื่อ'; return; }
+  studentName = anon ? 'ไม่ระบุตัวตน' : name;
+  studentRoom = anon ? '—' : (room || '—');
+  studentAnswers = {};
+  currentQIndex = 0;
+  db.collection('questions').orderBy('order').get().then(snap => {
+    currentQuizQuestions = [];
+    snap.forEach(d => currentQuizQuestions.push({ id: d.id, ...d.data() }));
+    if (currentQuizQuestions.length === 0) { document.getElementById('start-error').textContent = 'ยังไม่มีข้อสอบ กรุณาติดต่อผู้ดูแล'; return; }
+    document.getElementById('start-error').textContent = '';
+    document.getElementById('quiz-start-screen').style.display = 'none';
+    document.getElementById('quiz-screen').style.display = 'block';
+    document.getElementById('quiz-student-label').textContent = studentName + (studentRoom !== '—' ? ' | ' + studentRoom : '');
+    renderQuizQuestion();
+  });
+}
+
+function renderQuizQuestion() {
+  const q = currentQuizQuestions[currentQIndex];
+  const total = currentQuizQuestions.length;
+  const pct = ((currentQIndex) / total) * 100;
+  document.getElementById('quiz-progress-fill').style.width = pct + '%';
+  document.getElementById('quiz-progress-text').textContent = `ข้อ ${currentQIndex+1} / ${total}`;
+  document.getElementById('quiz-qnum').textContent = `ข้อที่ ${currentQIndex+1}`;
+  document.getElementById('quiz-qtxt').textContent = q.question;
+  const opts = ['a','b','c','d'];
+  const labels = ['A','B','C','D'];
+  const selected = studentAnswers[currentQIndex];
+  document.getElementById('quiz-options').innerHTML = opts.map((k,i) => `
+    <button class="option-btn ${selected===labels[i]?'selected':''}" onclick="selectAnswer('${labels[i]}')" ${selected?'disabled':''}>
+      <span class="option-label">${labels[i]}</span>
+      <span>${q[k]}</span>
+    </button>
+  `).join('');
+  document.getElementById('btn-prev').disabled = currentQIndex === 0;
+  document.getElementById('btn-next').textContent = currentQIndex === total-1 ? 'ข้ามข้อนี้ →' : 'ถัดไป →';
+  const answered = Object.keys(studentAnswers).length;
+  document.getElementById('quiz-answered-count').textContent = `ตอบแล้ว ${answered}/${total} ข้อ`;
+  document.getElementById('btn-submit').style.display = currentQIndex === total-1 ? 'inline-flex' : 'none';
+  startTimer();
+}
+
+function selectAnswer(label) {
+  studentAnswers[currentQIndex] = label;
+  stopTimer();
+  const q = currentQuizQuestions[currentQIndex];
+  const opts = ['A','B','C','D'];
+  const btns = document.querySelectorAll('.option-btn');
+  btns.forEach((btn, i) => {
+    btn.disabled = true;
+    if (opts[i] === label) btn.classList.add('selected');
+  });
+  const answered = Object.keys(studentAnswers).length;
+  document.getElementById('quiz-answered-count').textContent = `ตอบแล้ว ${answered}/${currentQuizQuestions.length} ข้อ`;
+  if (currentQIndex === currentQuizQuestions.length - 1) {
+    document.getElementById('btn-submit').style.display = 'inline-flex';
+  }
+}
+
+function quizNav(dir) {
+  stopTimer();
+  const next = currentQIndex + dir;
+  if (next < 0 || next >= currentQuizQuestions.length) return;
+  currentQIndex = next;
+  renderQuizQuestion();
+}
+
+function startTimer() {
+  stopTimer();
+  if (!appSettings.timerEnabled) { document.getElementById('timer-wrap').style.display = 'none'; return; }
+  if (studentAnswers[currentQIndex] !== undefined) { document.getElementById('timer-wrap').style.display = 'none'; return; }
+  document.getElementById('timer-wrap').style.display = 'flex';
+  timerRemaining = appSettings.timerSeconds;
+  updateTimerUI();
+  timerInterval = setInterval(() => {
+    timerRemaining--;
+    updateTimerUI();
+    if (timerRemaining <= 0) {
+      stopTimer();
+      document.getElementById('timer-wrap').style.display = 'none';
+      if (studentAnswers[currentQIndex] === undefined) {
+        studentAnswers[currentQIndex] = null;
+      }
+      if (currentQIndex < currentQuizQuestions.length - 1) {
+        currentQIndex++;
+        renderQuizQuestion();
+      }
+    }
+  }, 1000);
+}
+
+function stopTimer() {
+  if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
+}
+
+function updateTimerUI() {
+  const total = appSettings.timerSeconds;
+  const pct = timerRemaining / total;
+  const circumference = 2 * Math.PI * 23;
+  const offset = circumference * (1 - pct);
+  const arc = document.getElementById('timer-arc');
+  const numEl = document.getElementById('timer-num');
+  const wrap = document.getElementById('timer-wrap');
+  arc.style.strokeDasharray = circumference;
+  arc.style.strokeDashoffset = offset;
+  numEl.textContent = timerRemaining;
+  if (pct > 0.5) {
+    arc.style.stroke = 'var(--primary)';
+    wrap.classList.remove('timer-pulse');
+  } else if (pct > 0.2) {
+    arc.style.stroke = '#f59e0b';
+    wrap.classList.remove('timer-pulse');
+  } else {
+    arc.style.stroke = '#ef4444';
+    wrap.classList.add('timer-pulse');
+  }
+}
+
+function confirmSubmit() {
+  const total = currentQuizQuestions.length;
+  const answered = Object.keys(studentAnswers).filter(k => studentAnswers[k] !== null).length;
+  const unanswered = total - Object.keys(studentAnswers).length;
+  document.getElementById('modal-confirm-text').innerHTML =
+    `ตอบแล้ว <strong>${answered}/${total}</strong> ข้อ` + (unanswered > 0 ? ` (ยังไม่ได้ตอบ ${unanswered} ข้อ)` : '') + '<br/>ต้องการส่งคำตอบหรือไม่?';
+  openModal('modal-confirm-submit');
+}
+
+async function submitQuiz() {
+  closeModal('modal-confirm-submit');
+  stopTimer();
+  let score = 0;
+  const details = currentQuizQuestions.map((q, i) => {
+    const ans = studentAnswers[i] || null;
+    const correct = ans === q.answer;
+    if (correct) score++;
+    return { question: q.question, answer: ans, correctAnswer: q.answer, correct };
+  });
+  const total = currentQuizQuestions.length;
+  const pct = total > 0 ? Math.round((score / total) * 100) : 0;
+  try {
+    await db.collection('results').add({
+      name: studentName, room: studentRoom, score, total, pct, details,
+      timestamp: firebase.firestore.FieldValue.serverTimestamp()
+    });
+  } catch(e) {}
+  showResult(score, total, pct, details);
+}
+
+function showResult(score, total, pct, details) {
+  document.getElementById('quiz-screen').style.display = 'none';
+  document.getElementById('quiz-result-screen').style.display = 'block';
+  document.getElementById('result-score').textContent = `${score} / ${total}`;
+  document.getElementById('result-score-label').textContent = `คิดเป็น ${pct}%`;
+  const pass = pct >= appSettings.passPercent;
+  document.getElementById('result-pass-badge').innerHTML = pass
+    ? '<span class="badge badge-green" style="font-size:0.95rem;padding:6px 18px;">✅ ผ่าน</span>'
+    : '<span class="badge badge-red" style="font-size:0.95rem;padding:6px 18px;">❌ ไม่ผ่าน</span>';
+  document.getElementById('result-items').innerHTML = details.map((d,i) => `
+    <div class="result-item">
+      <div class="result-icon">${d.correct ? '✅' : '❌'}</div>
+      <div class="result-qtxt">
+        <div>ข้อ ${i+1}: ${d.question}</div>
+        <div class="result-answer">คำตอบของคุณ: ${d.answer || 'ไม่ได้ตอบ'}</div>
+        ${!d.correct ? `<div class="result-correct-answer">เฉลย: ${d.correctAnswer}</div>` : ''}
+      </div>
+    </div>
+  `).join('');
+}
+
+function resetQuiz() {
+  document.getElementById('quiz-result-screen').style.display = 'none';
+  document.getElementById('quiz-start-screen').style.display = 'block';
+  document.getElementById('student-name').value = '';
+  document.getElementById('student-room').value = '';
+}
+
+async function loadDashboard() {
+  const snap = await db.collection('results').orderBy('timestamp', 'desc').get();
+  allResults = [];
+  snap.forEach(d => allResults.push({ id: d.id, ...d.data() }));
+  renderStats();
+  renderCharts();
+  renderResultsTable();
+  populateRoomFilter();
+}
+
+function renderStats() {
+  const total = allResults.length;
+  document.getElementById('stat-total').textContent = total;
+  if (total === 0) {
+    ['stat-avg','stat-max','stat-min','stat-pass'].forEach(id => document.getElementById(id).textContent = '—');
+    document.getElementById('stat-pass-badge').innerHTML = '';
+    return;
+  }
+  const pcts = allResults.map(r => r.pct || 0);
+  const avg = Math.round(pcts.reduce((a,b) => a+b,0) / total);
+  const max = Math.max(...pcts);
+  const min = Math.min(...pcts);
+  const passCount = pcts.filter(p => p >= appSettings.passPercent).length;
+  const passPct = Math.round((passCount/total)*100);
+  document.getElementById('stat-avg').textContent = avg + '%';
+  document.getElementById('stat-max').textContent = max + '%';
+  document.getElementById('stat-min').textContent = min + '%';
+  document.getElementById('stat-pass').textContent = `${passPct}% (${passCount}/${total} คน)`;
+  document.getElementById('stat-pass-badge').innerHTML = passPct >= 50
+    ? '<span class="badge badge-green">ดี</span>'
+    : '<span class="badge badge-red">ต่ำ</span>';
+}
+
+function renderCharts() {
+  const roomMap = {};
+  allResults.forEach(r => {
+    const room = r.room || '—';
+    if (!roomMap[room]) roomMap[room] = [];
+    roomMap[room].push(r.pct || 0);
+  });
+  const roomLabels = Object.keys(roomMap);
+  const roomAvgs = roomLabels.map(rm => Math.round(roomMap[rm].reduce((a,b)=>a+b,0)/roomMap[rm].length));
+
+  const wrongMap = {};
+  allResults.forEach(r => {
+    (r.details||[]).forEach((d,i) => {
+      if (!d.correct) wrongMap[i] = (wrongMap[i]||0)+1;
+    });
+  });
+  const wrongSorted = Object.entries(wrongMap).sort((a,b)=>b[1]-a[1]).slice(0,5);
+  const wrongLabels = wrongSorted.map(([i]) => `ข้อ ${+i+1}`);
+  const wrongVals = wrongSorted.map(([,v]) => v);
+
+  if (chartRoom) chartRoom.destroy();
+  if (chartWrong) chartWrong.destroy();
+
+  const c1 = document.getElementById('chart-room').getContext('2d');
+  chartRoom = new Chart(c1, {
+    type: 'bar',
+    data: { labels: roomLabels.length ? roomLabels : ['ไม่มีข้อมูล'], datasets: [{ label: 'คะแนนเฉลี่ย (%)', data: roomAvgs.length ? roomAvgs : [0], backgroundColor: 'rgba(243,130,239,0.6)', borderColor: '#f382ef', borderWidth: 2, borderRadius: 6 }] },
+    options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, max: 100 } }, responsive: true, maintainAspectRatio: false }
+  });
+  const c2 = document.getElementById('chart-wrong').getContext('2d');
+  chartWrong = new Chart(c2, {
+    type: 'bar',
+    data: { labels: wrongLabels.length ? wrongLabels : ['ไม่มีข้อมูล'], datasets: [{ label: 'ตอบผิด (ครั้ง)', data: wrongVals.length ? wrongVals : [0], backgroundColor: 'rgba(220,169,254,0.6)', borderColor: '#dca9fe', borderWidth: 2, borderRadius: 6 }] },
+    options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } }, responsive: true, maintainAspectRatio: false }
+  });
+}
+
+function populateRoomFilter() {
+  const rooms = [...new Set(allResults.map(r => r.room || '—').filter(r => r !== '—'))];
+  const sel = document.getElementById('filter-room');
+  const prev = sel.value;
+  sel.innerHTML = '<option value="">— ทุกห้อง —</option>' + rooms.map(r => `<option value="${r}" ${prev===r?'selected':''}>${r}</option>`).join('');
+}
+
+function renderResultsTable() {
+  const filterRoom = document.getElementById('filter-room').value;
+  let filtered = allResults;
+  if (filterRoom) filtered = filtered.filter(r => r.room === filterRoom);
+  const totalPages = Math.ceil(filtered.length / PAGE_SIZE) || 1;
+  if (resultsPage > totalPages) resultsPage = 1;
+  const start = (resultsPage-1)*PAGE_SIZE;
+  const page = filtered.slice(start, start+PAGE_SIZE);
+  const tbody = document.getElementById('results-tbody');
+  tbody.innerHTML = page.map((r,i) => {
+    const pass = (r.pct||0) >= appSettings.passPercent;
+    return `<tr>
+      <td>${start+i+1}</td>
+      <td>${r.name||'—'}</td>
+      <td>${r.room||'—'}</td>
+      <td>${r.score||0}/${r.total||0} (${r.pct||0}%)</td>
+      <td>${pass ? '<span class="badge badge-green">✅ ผ่าน</span>' : '<span class="badge badge-red">❌ ไม่ผ่าน</span>'}</td>
+    </tr>`;
+  }).join('') || '<tr><td colspan="5" style="text-align:center;color:var(--muted);padding:1.5rem;">ไม่มีข้อมูล</td></tr>';
+  const pag = document.getElementById('results-pagination');
+  if (totalPages <= 1) { pag.innerHTML = ''; return; }
+  pag.innerHTML = Array.from({length:totalPages},(_,i) =>
+    `<button class="page-btn ${i+1===resultsPage?'active':''}" onclick="goPage(${i+1})">${i+1}</button>`
+  ).join('');
+}
+
+function goPage(p) { resultsPage = p; renderResultsTable(); }
+
+function generateQR() {
+  const url = window.location.href;
+  document.getElementById('qr-url').value = url;
+  const qrEl = document.getElementById('qr-canvas');
+  qrEl.innerHTML = '';
+  new QRCode(qrEl, { text: url, width: 160, height: 160, correctLevel: QRCode.CorrectLevel.M });
+}
+
+function copyUrl() {
+  const url = document.getElementById('qr-url').value;
+  navigator.clipboard.writeText(url).then(() => alert('คัดลอก URL แล้ว'));
+}
+
+loadSettings();
+</script>
+</body>
+</html>
